@@ -1,0 +1,7 @@
+# Live checksum job cutover
+
+An artifact broker assigns each new job to the checksum worker version active when it was accepted. `PUT /jobs/<id>` takes a JSON string and returns the assigned version. Replaying the same ID and input returns the stored receipt; changing the input yields HTTP 409. `GET /jobs/<id>` returns the version and completed digest. `PUT /version` switches new assignments between `v1` and `v2` in the same SQLite WAL database. A previous assignment remains with its original version. The two worker implementations checksum raw bytes or the same bytes prefixed by `artifact` and a zero byte, respectively.
+
+Worker `/take` and `/finish` requests are driven by the demo. A take reserves a job for an identified worker. The broker verifies the worker identity, version and result. A worker can retry its own claim or success, and another worker cannot finalize it. The trusted internal endpoints support one worker instance per version. There is no automatic reclaim of a permanently unavailable worker. The store holds up to 2,048 jobs and the demo's database is temporary.
+
+Use Python 3.11 standard library with SQLite. Run `python3 -B -m unittest -v`. Run `sh check.sh` for the full Docker Compose demo using the cached `solo-lite-verifier:20261126-v3` image. The harness uses one broker, two independent worker containers and a separate concurrent client on an internal network. It verifies 81 synthetic job results and rejects an attempt by the new worker to finish the held old job.

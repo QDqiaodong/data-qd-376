@@ -1,0 +1,28 @@
+x-common: &common
+  image: ${DISPATCH_IMAGE:-solo-lite-verifier:20261126-v3}
+  pull_policy: never
+  read_only: true
+  init: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  working_dir: /project
+  volumes: [.:/project:ro]
+  networks: [isolated]
+  entrypoint: [python3, -B]
+services:
+  broker:
+    <<: *common
+    command: [dispatch.py, /tmp/jobs.sqlite, --host, 0.0.0.0]
+  old:
+    <<: *common
+    command: [dispatch.py, 'broker:8080', --worker, v1, --host, 0.0.0.0]
+  new:
+    <<: *common
+    command: [dispatch.py, 'broker:8080', --worker, v2, --host, 0.0.0.0]
+  client:
+    <<: *common
+    command: [demo.py, 'broker:8080', 'old:8080', 'new:8080']
+networks:
+  isolated:
+    internal: true
